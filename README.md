@@ -127,8 +127,7 @@ positions (for example, `| +0.5 Enter here`). Press **L** to compare
 left-aligned Below/Inside layouts; those modes do not show timing offsets.
 **F5** reloads the song while retaining the selected lyric layout and bars per row.
 
-The simulator opens in portrait with **one bar per row** (five rows / five
-bars per page). Its desktop window never shrinks below native panel size; the optional lab
+The simulator opens in portrait with **one bar per row**, with row heights fitted to their content. Its desktop window never shrinks below native panel size; the optional lab
 sidebar expands the window without shrinking the panel. Resizing keeps touch targets aligned; F5 keeps the selected bar count.
 
 The panel resolution is confirmed by the [ExplorInk X4 Pro hardware report](https://explorink.com/hardware/xteink-x4-pro/): 800 × 480 native, rotated to 480 × 800 portrait. Desktop resizing uses integer scaling and letterboxing to keep bitmap strokes even.
@@ -138,10 +137,15 @@ additional files with backups and musical-equivalence checks, build
 `make build/convert-songs` and run `./build/convert-songs /path/to/song.song`.
 
 The default single-bar layout uses a compact chord strip and thin bar boundaries,
-leaving most of each full-width row for lyrics. Beat offsets remain visible in
+leaving each full-width row as much room as its lyrics need. Beat offsets remain visible in
 Timeline mode. Press 1 to return to this layout after comparing 2/3/4 columns.
 
 Text uses Noto Sans glyphs rasterized separately at each size, with proportional
 wrapping and monochrome output. Printable Latin-1, basic Cyrillic and common
 punctuation are supported. Normal builds need no font library; see
 [font provenance and regeneration](assets/fonts/README.md).
+
+Single-bar rows have an eight-pixel gap. Chord-only bars stay short; lyrics use
+the same 20px font and 24px line spacing, with row height based on actual wrapping
+and beat offsets. Notes and tablature reserve their own space. Pages fit as many
+complete rows as possible; navigation and tap targets use those same boundaries.

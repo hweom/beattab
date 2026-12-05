@@ -152,16 +152,18 @@ int main() {
     Canvas white;ink.request(white,Refresh::Partial);ink.tick(.16);CHECK(ink.partialCount==1);CHECK(ink.optical[0]>0 && ink.optical[0]<255);
     ink.request(white,Refresh::Full);ink.tick(.8);CHECK(ink.optical[0]==255);
     ink.request(black,Refresh::Partial);ink.request(black,Refresh::Full);ink.request(white,Refresh::Partial);ink.tick(10);CHECK(ink.fullCount==3);CHECK(ink.committed.hash()==white.hash());
-    // Portrait defaults, five full-width bars, and matching touch/optical coordinates.
+    // Content-sized portrait rows and matching touch/optical coordinates.
     RecordingDisplay portraitDisplay;Application portrait(lib.entries[lib.search("Amber")[0]].song,portraitDisplay);
     CHECK(portrait.width==480 && portrait.height==800 && portrait.perRow==1);
     portrait.draw();CHECK(portraitDisplay.last.width==480 && portraitDisplay.last.height==800);
-    auto portraitGrid=layout(19,0,480,800,1);CHECK(portraitGrid.cells.size()==5);CHECK(portraitGrid.pages==4);
+    auto& portraitSong=lib.entries[lib.search("Amber")[0]].song;
+    auto portraitGrid=songLayout(portraitSong,portrait.timeline,0,480,800,1,Lyrics::Timeline);
+    CHECK(portraitGrid.cells.size()==9);CHECK(portraitGrid.pages==2);
     CHECK(portraitGrid.cells[0].bounds.w==440);
     CHECK(portraitGrid.cells.back().bounds.y+portraitGrid.cells.back().bounds.h<758);
-    portrait.touch(250,630);CHECK(portrait.current==4);
-    portrait.touch(320,775);CHECK(portrait.current==5);CHECK(portraitDisplay.full==2);
-    portrait.touch(35,775);CHECK(portrait.current==4);
+    portrait.touch(250,portraitGrid.cells.back().bounds.y+10);CHECK(portrait.current==8);
+    portrait.touch(320,775);CHECK(portrait.current==9);CHECK(portraitDisplay.full==2);
+    portrait.touch(35,775);CHECK(portrait.current==8);
     portrait.touch(130,775);CHECK(portrait.current==0);
     portrait.touch(240,775);CHECK(portrait.playing);
     portrait.action(Action::Power);CHECK(portraitDisplay.last.width==480 && portraitDisplay.last.height==800);
@@ -169,6 +171,20 @@ int main() {
     portraitInk.request(portraitBlack,Refresh::Full);portraitInk.tick(1);
     CHECK(portraitInk.committed.pixel(479,799));CHECK(portraitInk.optical.back()==0);
     portraitInk.request(Canvas(800,480),Refresh::Full);CHECK(!portraitInk.busy());
+    auto compactRows=parse(header+"section \"A\"\n| <C>\n| <C> Short line\n| <C> A deliberately long lyric phrase that needs several readable lines rather than being squeezed into tiny letters\n| {tab 1 3 1} Words under the staff\n| {note \"Note\"}\n");CHECK(compactRows);
+    auto rowRefs=expand(compactRows.song);auto rows=songLayout(compactRows.song,rowRefs,0,480,800,1,Lyrics::Timeline);
+    CHECK(rows.cells.size()==5);CHECK(rows.cells[0].bounds.h==32);CHECK(rows.cells[1].bounds.h==64);
+    CHECK(rows.cells[2].bounds.h>rows.cells[1].bounds.h);CHECK(rows.cells[3].bounds.h>=104);
+    for(size_t i=1;i<rows.cells.size();++i)CHECK(rows.cells[i].bounds.y==rows.cells[i-1].bounds.y+rows.cells[i-1].bounds.h+8);
+    size_t nextBar=0;
+    while(nextBar<portrait.timeline.size()) {
+        auto page=songLayout(portraitSong,portrait.timeline,nextBar,480,800,1,Lyrics::Timeline);
+        CHECK(!page.cells.empty());CHECK(page.cells.front().index==nextBar);
+        for(auto& cell:page.cells){CHECK(cell.index==nextBar++);CHECK(cell.bounds.y+cell.bounds.h<=752);}
+    }
+    auto lateRows=compactRows.song;lateRows.sections[0].bars[1].events.back().offset=Rational(7,2);
+    auto lateGrid=songLayout(lateRows,rowRefs,0,480,800,1,Lyrics::Timeline);
+    CHECK(lateGrid.cells[1].bounds.h>rows.cells[1].bounds.h);
     // Source line reporting, comments, escape handling, ASCII syntax strictness.
     auto bad=parse(header+"section \"A\"\nbar\nlyric 0 \"oops\"\n","line.song");CHECK(bad.errors.front().line==10);
     auto escaped=parse(header+"# comment\nsection \"A\"\nbar # normal\nlyric 1 \"Say \\\"hi\\\"\" # annotation\n");CHECK(escaped);CHECK(parse(serialize(escaped.song)));

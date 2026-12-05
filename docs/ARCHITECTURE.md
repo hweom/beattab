@@ -6,7 +6,11 @@
 
 - Model: sections, bars, rational positions, timed event variants, arrangements.
 - Format: text to model, diagnostics, deterministic model to text.
-- Layout: viewport and metrics to page/cell rectangles. No SDL or device driver.
+- Layout: viewport and metrics to page/cell rectangles. Single-column rows are
+  measured from lyric wrapping, cursor offsets, notes and tablature, then packed
+  as whole rows into pages. Rendering and hit testing share this layout.
+  Oversized rows are capped at one page and use the existing ellipsis fallback.
+  No SDL or device driver.
 - Renderer: layout/model to a packed 1-bit Canvas (48,000 bytes at 480×800).
 - Application: portable timeline state, actions, touch hit testing, playback clock,
   and explicit Display requests. The 480×800 portrait application viewport with one bar per row is the default

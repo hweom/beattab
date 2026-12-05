@@ -47,13 +47,56 @@ static std::string fit(std::string s,int width,int scale) {
     if(textWidth(dots,scale)>width)return s.substr(0,textPrefix(s,width,scale));
     return s.substr(0,textPrefix(s,width-textWidth(dots,scale),scale))+dots;
 }
+static size_t wrappedPrefix(const std::string& text,int width) {
+    size_t n=textPrefix(text,width,2);
+    if(n<text.size()) {auto space=text.rfind(' ',n);if(space!=std::string::npos && space>0)n=space;}
+    return n;
+}
+static int lyricLines(std::string text,int width) {
+    int lines=0;
+    while(!text.empty()) {
+        ++lines;auto n=wrappedPrefix(text,width);if(!n)break;
+        text.erase(0,n);while(!text.empty() && text.front()==' ')text.erase(0,1);
+    }
+    return lines;
+}
+Layout songLayout(const Song& song,const std::vector<BarRef>& refs,size_t current,int width,int height,int perRow,Lyrics lyrics) {
+    if(perRow!=1)return layout(refs.size(),current,width,height,perRow);
+    Layout out;out.width=width;out.height=height;
+    constexpr int top=84,bottomMargin=48,gap=8;
+    int bottom=height-bottomMargin,cellWidth=width-40;
+    if(refs.empty() || width<200 || bottom-top<40)return out;
+    current=std::min(current,refs.size()-1);
+    std::vector<Cell> page;int y=top;size_t pageNumber=0;bool selected=false;
+    auto finish=[&]() {
+        if(selected){out.cells=page;out.page=pageNumber;}
+        ++pageNumber;page.clear();selected=false;y=top;
+    };
+    for(size_t i=0;i<refs.size();++i) {
+        auto ref=refs[i];const auto& bar=song.sections[ref.section].bars[ref.bar];
+        bool tabs=std::any_of(bar.events.begin(),bar.events.end(),[](auto& e){return e.kind==Kind::Tab;});
+        int content=tabs?72:32;bool hasText=false;
+        for(auto& e:bar.events) {
+            if(e.kind!=Kind::Lyric && e.kind!=Kind::Note)continue;
+            if(!hasText){content=tabs?80:40;hasText=true;}
+            int offset=lyrics==Lyrics::Timeline?int((cellWidth-18)*e.offset.value()/bar.length.value()):0;
+            int available=cellWidth-17-offset;
+            content+=e.kind==Kind::Note?12:24*lyricLines(e.text,available);
+        }
+        int rowHeight=std::min(content+gap,bottom-top);
+        if(!page.empty() && y+rowHeight>bottom)finish();
+        page.push_back({{20,y,cellWidth,rowHeight-gap},i});
+        if(i==current)selected=true;
+        y+=rowHeight;
+    }
+    if(!page.empty())finish();out.pages=pageNumber;return out;
+}
 static int wrap(Canvas& c,int x,int y,std::string s,int width,int lines,bool black) {
     if(width<1)return 0;int used=0;
     for(int i=0;i<lines && !s.empty();++i) {
         ++used;
         if(i==lines-1) {c.text(x,y,fit(s,width,2),2,black,width);break;}
-        size_t n=textPrefix(s,width,2);if(!n)return used-1;
-        if(n<s.size()) {auto space=s.rfind(' ',n);if(space!=std::string::npos && space>0)n=space;}
+        size_t n=wrappedPrefix(s,width);if(!n)return used-1;
         c.text(x,y,s.substr(0,n),2,black,width);s.erase(0,n);while(!s.empty()&&s.front()==' ')s.erase(0,1);y+=24;
     }
     return used;
@@ -101,17 +144,16 @@ Canvas render(const Song& s,const std::vector<BarRef>& refs,const Layout& l,size
                 }
             }
             int y=r.y+(tabs?80:40);
-            int remaining=std::count_if(b.events.begin(),b.events.end(),[](auto& e){return e.kind==Kind::Lyric || e.kind==Kind::Note;});
             for(auto& e:b.events) {
                 if(e.kind!=Kind::Lyric && e.kind!=Kind::Note)continue;
-                --remaining;int x=lyrics==Lyrics::Timeline?xpos(e.offset):left;
+                int x=lyrics==Lyrics::Timeline?xpos(e.offset):left;
                 int available=r.x+r.w-8-x;
                 if(e.kind==Kind::Note) {
                     if(y+7<=r.y+r.h)c.text(x,y,fit(e.text,available,1),1,true,available);
                     y+=12;
                 } else {
                     int lines=std::max(0,(r.y+r.h-y)/24);
-                    int budget=std::max(1,lines-remaining);
+                    int budget=lyricLines(e.text,available);
                     if(lines>0)y+=24*wrap(c,x,y,e.text,available,std::min(lines,budget),true);
                 }
             }
@@ -194,7 +236,7 @@ void Application::tick(double dt) {
     if(changed)draw();
 }
 void Application::draw(bool full) {
-    auto l=layout(timeline.size(),current,width,height,perRow);
+    auto l=songLayout(*song_,timeline,current,width,height,perRow,lyrics);
     auto frame=render(*song_,timeline,l,current,playing,lyrics,rate);
     if(sleeping){frame=Canvas(width,height);frame.text((width-288)/2,height/2,"BEATTAB SLEEP",4,true);}
     display_.request(frame,full || l.page!=shownPage_?Refresh::Full:Refresh::Partial);shownPage_=l.page;
@@ -202,6 +244,6 @@ void Application::draw(bool full) {
 void Application::touch(int x,int y) {
     if(sleeping)return;
     if(y>=height-42){int scaled=x*800/width;if(scaled<160)action(Action::Previous);else if(scaled<330)action(Action::Restart);else if(scaled<490)action(Action::Toggle);else if(scaled<670)action(Action::Next);return;}
-    auto l=layout(timeline.size(),current,width,height,perRow);for(auto& cell:l.cells)if(cell.bounds.contains(x,y)){seek(cell.index);return;}
+    auto l=songLayout(*song_,timeline,current,width,height,perRow,lyrics);for(auto& cell:l.cells)if(cell.bounds.contains(x,y)){seek(cell.index);return;}
 }
 }

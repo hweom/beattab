@@ -8,6 +8,8 @@ enum class Lyrics { Below, Inside, Timeline };
 struct Layout { std::vector<Cell> cells; size_t page=0,pages=0; int width=800,height=480; };
 struct Metrics { int rowHeight=156, headerHeight=84, footerHeight=40, margin=20; };
 Layout layout(size_t bars,size_t current,int width,int height,int perRow,Metrics metrics={});
+// Content-sized one-bar rows; other column counts use the comparison layout.
+Layout songLayout(const Song& song,const std::vector<BarRef>& timeline,size_t current,int width,int height,int perRow,Lyrics lyrics);
 // Portable raster primitives; packed 1-bit framebuffer, white=0, black=1.
 class Canvas {
 public:
