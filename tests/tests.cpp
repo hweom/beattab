@@ -37,6 +37,37 @@ int main() {
     invalid("section \"A\"\nbar\nlyric 1.5 \"One\"\nlyric 3/2 \"Duplicate\"\n");
     invalid("section \"A\"\nbar length=0.5\nlyric 1.5 \"Outside\"\n");
     invalid("section \"A\"\nbar\ntab 4.5 1 0 0.501\n");
+    auto compact=parse(header+"section \"A\"\n|<Bm> +0.5 Enter softly |<G> Next phrase @3 <A> finish\n");CHECK(compact);
+    auto expanded=parse(header+"section \"A\"\nbar\nchord 1 \"Bm\"\nlyric 1.5 \"Enter softly\"\nbar\nchord 1 \"G\"\nlyric 1 \"Next phrase\"\nchord 3 \"A\"\nlyric 3 \"finish\"\n");CHECK(expanded);
+    CHECK(serialize(compact.song)==serialize(expanded.song));
+    CHECK(compact.song.sections[0].bars.size()==2);
+    CHECK(compact.song.sections[0].bars[0].events[1].offset==Rational(1,2));
+    CHECK(serialize(compact.song).find("| <Bm> +0.5 Enter softly")!=std::string::npos);
+    auto noteTime=parse(header+"section \"A\"\n| +1/8n <C>\n| {time=6/8 tempo=90} +1/8n <G>\n| +1/8n <Am>\nsection \"B\"\n| +1/8n <C>\n");CHECK(noteTime);
+    CHECK(noteTime.song.sections[0].bars[0].events[0].offset==Rational(1,2));
+    CHECK(noteTime.song.sections[0].bars[1].events[0].offset==Rational(1));
+    CHECK(noteTime.song.sections[0].bars[2].events[0].offset==Rational(1));
+    CHECK(noteTime.song.sections[1].bars[0].events[0].offset==Rational(1,2));
+    auto annotations=parse(header+"section \"A\"\n| {length=1} <C> {note \"Pickup } // keep\"} {tab 1 3 0.5} +0.5 {tab 2 2 0.5}\n| {lyric \" padded \"} // comment\n|\n");CHECK(annotations);
+    CHECK(annotations.song.sections[0].bars.size()==3);CHECK(annotations.song.sections[0].bars[2].events.empty());
+    CHECK(serialize(parse(serialize(annotations.song)).song)==serialize(annotations.song));
+    auto punctuation=parse(header+R"(section "A"
+| <F#> Don't say "stop", sing C++ \| \<hello\> \@home \{now\} \\path \/\/ lyrics
+)");
+    // Unescaped + is deliberately a cursor marker, even inside prose.
+    CHECK(!punctuation);
+    auto literals=parse(header+R"(section "A"
+| <F#> Don't say "stop", sing C\+\+ \| \<hello\> \@home \{now\} \\path \/\/ lyrics
+)");CHECK(literals);
+    CHECK(literals.song.sections[0].bars[0].events[1].text=="Don't say \"stop\", sing C++ | <hello> @home {now} \\path // lyrics");
+    CHECK(serialize(parse(serialize(literals.song)).song)==serialize(literals.song));
+    auto fine=parse(header+"section \"A\"\nbar\nlyric 998/997 \"First\"\nlyric 993/991 \"Second\"\n");CHECK(fine);
+    CHECK(parse(serialize(fine.song)));CHECK(serialize(parse(serialize(fine.song)).song)==serialize(fine.song));
+    for(auto body:{"| +4 <C>","| @0 text","| @3 text @2 more","| +0.5 +4", "| +1/0 text", "| @1/8n text", "| <C", "| {note \"oops\"", "| {unknown x}","| {tempo=0}","| <C> <G>","| one +0 two", "| dangling\\", "| {length=1} +1 text", "| {tab 1 0 5}", "| <C> }"})
+        invalid("section \"A\"\n"+std::string(body)+"\n");
+    auto mapped=parse(header+"section \"A\"\n|<C> hi |<G> there\n| @5 outside\n","inline.song");CHECK(!mapped);CHECK(mapped.errors[0].line==10);
+    auto cursorEnd=parse(header+"section \"A\"\n| <C> +4 | <G>\n");CHECK(cursorEnd);
+    auto mixed=parse(header+"section \"A\"\nbar time=6/8\nchord 1 \"C\"\n| +1/8n <G>\n");CHECK(mixed);CHECK(mixed.song.sections[0].bars[1].events[0].offset==Rational(1));
     // In the default layout, a half-beat delay shifts the visible lyric by 1/8 bar.
     auto onset=parse(header+"section \"A\"\nbar\nlyric 1 \"Enter\"\n");CHECK(onset);
     RecordingDisplay lyricDisplay;Application lyricApp(onset.song,lyricDisplay);

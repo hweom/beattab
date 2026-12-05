@@ -7,13 +7,9 @@ tempo 120
 time 4/4
 
 section "Verse"
-bar
-chord 1 "Am"
-lyric 1 "Leave some room for silence"
-bar
-chord 1 "C"
-bar
-chord 1 "F"
-lyric 3 "Breathe again"
-bar
-chord 1 "E"
+| <Am> Leave some room for silence
+| <C>
+| <F> +2 Breathe again
+| <E>
+
+play "Verse" 1

@@ -7,20 +7,13 @@ tempo 120
 time 4/4
 
 section "Hold"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
-bar
-chord 1 "D"
+| <D>
+| <D>
+| <D>
+| <D>
+| <D>
+| <D>
+| <D>
+| <D>
 
+play "Hold" 1

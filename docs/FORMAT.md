@@ -1,11 +1,15 @@
 # BeatTab song format, experimental version 1
 
-Files are UTF-8, line-oriented `.song` text. Spaces delimit fields; indentation
-is cosmetic. Blank lines and `#` comments outside quoted values are ignored.
-Unknown commands and trailing tokens are errors. Strings use double quotes and
-backslash escaping for embedded quotes/backslashes. Literal line breaks inside
-strings are not supported. Source errors report path and 1-based line; final
-structural errors report end-of-file. There are no column diagnostics yet.
+Files are UTF-8 `.song` text. Metadata and section declarations are line-oriented;
+bar lines use the compact time-cursor notation below. Blank lines and full-line
+`#` or `//` comments are ignored. Diagnostics report path and original 1-based
+source line, including when several bars share a line.
+
+Metadata strings use double quotes and backslash escaping. Lyrics on bar lines
+are unquoted: apostrophes and quotation marks are ordinary lyric punctuation.
+The previous `bar` / `chord` / `lyric` / `note` / `tab` commands remain readable,
+including in files that also contain compact bars. Serialization now writes
+compact bars; the experimental `beattab 1` header is unchanged.
 
 ## Header
 
@@ -40,61 +44,149 @@ frets remain relative to the capo. No automatic transposition is performed;
 `key` remains descriptive metadata. Serialization preserves both an omitted
 setting and an explicit zero. This optional field is part of experimental v1.
 
-## Sections and bars
+## Time-cursor notation
 
-`section "Any name"` declares a unique section. `bar` starts the next bar in it.
-Each section begins with song-default meter and tempo. Bar changes inherit
-within that section:
+```
+section "Verse"
+| <Am> +0.5 Count a steady rhythm
+| <C> Carry the tune +2 <G> home
+| <F> Sing this @3 <G> together
+```
+
+- `|` starts a new bar and resets its cursor to beat **1**.
+- `<Am>` places a chord at the cursor.
+- Unquoted text places a lyric phrase at the cursor.
+- `+0.5` advances the cursor by half a beat; `+2` advances it by two beats.
+- `@3` moves the cursor to beat 3, counting from 1. It cannot move backwards.
+- Chords, lyrics, notes and tab events do not advance the cursor automatically.
+
+`| <C> First +2 <G> second` and `| <C> First @3 <G> second` have identical
+musical timing. A time marker applies to everything after it until the next
+marker or bar. This is a sequence of reference points, not syllable-duration
+notation. A chord lasts until the next chord or the bar's end; lyrics remain
+point annotations, with no implied duration.
+
+Use one bar per line or several on a line:
+
+```
+| <Am> First phrase | <G> Second phrase
+```
+
+Every `|` starts a bar, including a trailing `|` (an empty bar). It is not a
+closing delimiter. A bare `|` is a silent bar. Each compact line must start with
+`|`; there are no implicit continuation lines or automatic bar wraps.
+
+## Beats and note values
+
+Bare numbers are beats in the meter's denominator-note unit. `+0.5` advances
+half a quarter note in 4/4, but half an eighth note in 6/8. `@1.5` is halfway
+between beats 1 and 2; it does not mean halfway through the bar.
+
+Numbers accept integers, decimals up to three places, and fractions (`+1/3`,
+`@5/2`). They are represented exactly, without floating-point rounding. Values
+are at most 1024; fraction numerators are at most 1024000 and denominators
+1–1000. The resulting cursor must also stay within those precision limits.
+
+For classical note values, an optional `n` suffix on a relative marker means a
+fraction of a whole note:
+
+```
+| <C> +1/8n Sing here
+```
+
+`+1/8n` equals `+0.5` in 4/4 and `+1` in 6/8. `@` always uses beat positions;
+`@1/4n` is invalid. This keeps absolute locations separate from note lengths.
+Tab durations and bar lengths use beats, without `n`.
+
+A cursor can advance to the bar's end as trailing silence, but an event must
+start strictly before that end. Duplicate events of the same kind at the same
+position are invalid, except tab notes on different strings. Different event
+kinds can share one cursor position. Chord labels are opaque, 1–16 bytes; case
+is preserved. Text events are nonempty and at most 256 bytes.
+
+## Bar settings, notes and tablature
+
+Sections start from song-default meter and tempo. An optional attribute block
+immediately after `|` changes the bar settings:
 
 ```
 section "Bridge"
-bar time=3/4 tempo=90
+| {time=3/4 tempo=90} <Am>
+| <G>
+| {time=6/8 tempo=120 length=3} <C>
+```
+
+Meter and tempo inherit within the section. `length` does not inherit: the next
+bar defaults to a complete bar in its current meter. A length must be positive
+and no longer than the meter's numerator. For example, `| {length=1} <G>` is a
+one-beat pickup. Duplicate or unknown attributes are errors.
+
+Notes and tablature share the cursor using explicit inline blocks:
+
+```
+| <Am> {note "Let ring"} {tab 5 0 1} +1 {tab 4 2 0.5}
+```
+
+`{tab STRING FRET DURATION}` uses strings 1–6 (1 is high E), frets 0–24, and a
+positive duration in beats that must fit within the bar. Notes do not implicitly
+advance time: simultaneous strings can share a position. Cross-bar sustains,
+ties and techniques are deferred.
+
+`{note "text"}` is displayed annotation text; it is not a source comment.
+`{lyric "text"}` is also available when exact leading/trailing spaces matter.
+Quotes and backslashes inside these quoted blocks use backslash escaping.
+
+## Punctuation and comments
+
+Ordinary apostrophes and double quotes in lyrics need no escaping:
+
+```
+| <F#> Don't say "stop", keep singing // source comment
+```
+
+On compact lines, `//` begins a comment outside chords and quoted blocks.
+A `#` is literal lyric text or part of a chord, not an inline comment there.
+Prefix reserved lyric symbols with a backslash to print them literally:
+`\|`, `\<`, `\>`, `\+`, `\@`, `\{`, `\}`, and `\\`.
+Escape the first slash of a literal `//` as `\//`.
+
+## Serialization and conversion
+
+Serialization writes one compact line per bar, with events ordered by position,
+kind, and tab string. It emits relative advances with short exact decimals where
+possible, otherwise fractions, and absolute positions when needed for exact
+precision. Only changed meter/tempo and non-full bar lengths are emitted.
+Metadata, capo, sections, repeats, lyric text and all musical timings survive a
+parse/serialize/parse round trip. Original whitespace and comments are not part
+of the song model. Library scanning never rewrites source files.
+
+To convert a legacy file explicitly:
+
+```sh
+make build/convert-songs
+./build/convert-songs /path/to/song.song
+```
+
+The converter validates all supplied files and compares every musical model
+field before writing. It retains full-line comments below the header and saves
+each original as `song.song.pre-cursor.bak`. Existing backups are never
+overwritten. Backups do not match the library scanner's `.song` extension.
+
+## Legacy compatibility
+
+The old commands are still accepted:
+
+```
 bar
-bar time=6/8 tempo=120
-```
-
-`bar length=1` makes a one-beat pickup in the current meter. Length is positive
-and no greater than the numerator; its unit is the meter's denominator note.
-Length does NOT inherit. In 6/8, `length=3` is three eighth notes. Overrides can
-appear in any order; duplicates are invalid. Canonical serialization writes
-resolved time, tempo and length on every bar to make playback context explicit.
-
-## Events
-
-Event positions are rational **1-based** beats within the bar; the internal
-model stores rational zero-based offsets. Accepted numeric syntax is `N`, `N/D`, or a decimal such as `1.5` (up to
-three decimal places; no signs or exponents). Values are at most 1024; fraction
-numerators are at most 1024000 and denominators 1–1000. Decimals are converted
-exactly to reduced fractions: `1.5`, `6/4`, and `3/2` are identical positions.
-These forms also work for bar lengths and tab durations. Serialization uses
-reduced fractions. Beat `1.5` is halfway between beats 1 and 2.
-
-```
 chord 1 "Am"
-chord 5/2 "G7"
-lyric 1.5 "Approximately anchored phrase"
+lyric 1.5 "Count a steady rhythm"
 note 3 "Let ring"
-tab 1 6 0 1/2
-tab 3/2 5 2 1
+tab 3 5 0 1
 ```
 
-- Chord: beat, label (1–16 bytes). Labels are opaque; minor/major case is preserved.
-  A chord lasts to the next chord or bar end. No implicit cross-bar sustain in
-  version 1: repeat the label in each intended bar. A missing chord is unspecified,
-  not automatically a rest.
-- Lyric/note: beat, text. Anchors need not be syllable-accurate. They are point
-  annotations in v1; the internal Event has a duration for future ranges.
-- Tab: beat, string (1–6, high E=1), fret (0–24), positive duration in denominator
-  beats. Duration must fit this bar. Simultaneous different strings are allowed.
-  Sustains crossing a barline must be split; ties and techniques are deferred.
-
-Events must start before bar end. Two events of the same kind at the same
-position are invalid, except tab events on different strings. Mixed event
-kinds at one position are valid. Events are sorted by offset, kind, and string
-in the parsed model. Canonical serialization preserves this order, escapes
-strings, uses reduced fractions, LF newlines, and explicit play order. Comments
-and original whitespace are not retained by serialization. Scanning never
-rewrites source files.
+All event positions here are 1-based. These commands can follow a compact bar;
+they use their own explicit positions and do not change its inline cursor.
+They retain the previous quoted-string and `#` comment rules.
 
 ## Arrangement
 

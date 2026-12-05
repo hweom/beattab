@@ -7,15 +7,13 @@ tempo 120
 time 4/4
 
 section "Verse"
-bar
-chord 1 "Am"
-bar
-chord 1 "G"
+| <Am>
+| <G>
+
 section "Chorus"
-bar
-chord 1 "F"
-bar
-chord 1 "C"
+| <F>
+| <C>
+
 play "Verse" 2
 play "Chorus" 1
 play "Verse" 1

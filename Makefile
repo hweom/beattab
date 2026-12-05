@@ -34,3 +34,6 @@ snapshots: build/snapshots
 	./build/snapshots > build/snapshots.txt
 golden: snapshots
 	diff -u tests/golden.txt build/snapshots.txt
+
+build/convert-songs: src/model.cpp src/format.cpp tools/convert_songs.cpp $(HEADERS) | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) src/model.cpp src/format.cpp tools/convert_songs.cpp -o $@

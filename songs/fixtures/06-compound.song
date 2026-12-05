@@ -7,22 +7,11 @@ tempo 120
 time 6/8
 
 section "Six eight"
-bar
-chord 1 "Am"
-chord 4 "G"
-bar
-chord 1 "Am"
-chord 4 "G"
-bar
-chord 1 "Am"
-chord 4 "G"
-bar
-chord 1 "Am"
-chord 4 "G"
-bar
-chord 1 "Am"
-chord 4 "G"
-bar
-chord 1 "Am"
-chord 4 "G"
+| <Am> +3 <G>
+| <Am> +3 <G>
+| <Am> +3 <G>
+| <Am> +3 <G>
+| <Am> +3 <G>
+| <Am> +3 <G>
 
+play "Six eight" 1

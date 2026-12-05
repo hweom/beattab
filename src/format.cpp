@@ -1,6 +1,7 @@
 #include "beattab/model.hpp"
 #include <algorithm>
 #include <charconv>
+#include <cctype>
 #include <iomanip>
 #include <set>
 #include <sstream>
@@ -40,7 +41,7 @@ bool quoted(std::istringstream& in, std::string& s) {
 }
 bool end(std::istringstream& in) { in >> std::ws; return in.eof() || in.peek()=='#'; }
 }
-ParseResult parse(const std::string& text, const std::string& source) {
+static ParseResult parseLegacy(const std::string& text, const std::string& source) {
     ParseResult r; auto& s=r.song; size_t line=0; bool version=false;
     std::set<std::string> metadata, names;
     std::vector<size_t> playLines;
@@ -126,19 +127,157 @@ ParseResult parse(const std::string& text, const std::string& source) {
     if(total>16384) error("expanded song exceeds 16384 bars");
     return r;
 }
+namespace {
+std::string trim(const std::string& s) {
+    auto first=s.find_first_not_of(" \t\r");
+    return first==std::string::npos?"":s.substr(first,s.find_last_not_of(" \t\r")-first+1);
+}
+std::string quote(const std::string& s) {std::ostringstream o;o<<std::quoted(s);return o.str();}
+std::string inlineText(const std::string& s) {
+    std::string out;
+    for(size_t i=0;i<s.size();++i) {
+        char c=s[i];
+        if(std::string("|<>+@{}\\").find(c)!=std::string::npos || (c=='/' && i+1<s.size() && s[i+1]=='/')) out+='\\';
+        out+=c;
+    }
+    return out;
+}
+std::string number(Rational r) {
+    // Prefer short exact decimals, retaining fractions for triplets and finer values.
+    for(int scale:{1,10,100,1000}) if(scale%r.d==0) {
+        auto n=r.n*(scale/r.d);if(scale==1)return std::to_string(n);
+        std::string tail=std::to_string(n%scale);int digits=scale==10?1:scale==100?2:3;
+        tail=std::string(digits-tail.size(),'0')+tail;
+        while(!tail.empty() && tail.back()=='0')tail.pop_back();
+        return std::to_string(n/scale)+(tail.empty()?"":"."+tail);
+    }
+    return r.str();
+}
+}
+ParseResult parse(const std::string& text,const std::string& source) {
+    if(text.size()>1024*1024)return parseLegacy(text,source);
+    std::ostringstream expanded;std::vector<size_t> lines;std::vector<Diagnostic> errors;
+    size_t line=0;Meter defaults,active;Rational length=4,cursor;
+    auto emit=[&](const std::string& value){expanded<<value<<'\n';lines.push_back(line);};
+    auto error=[&](const std::string& message){errors.push_back({source,line,message});};
+    // Track only the context needed for cursor arithmetic; the legacy validator
+    // remains authoritative for bar attributes, event bounds and song structure.
+    auto observe=[&](const std::string& value) {
+        std::istringstream in(value);std::string op;in>>op;
+        if(op=="time") {std::string v;in>>v;meter(v,defaults);active=defaults;}
+        if(op=="section")active=defaults;
+        if(op=="bar") {
+            std::string attr;Rational explicitLength;bool hasLength=false;
+            while(in>>attr) {
+                if(attr[0]=='#')break;
+                if(attr.rfind("time=",0)==0)meter(attr.substr(5),active);
+                if(attr.rfind("length=",0)==0)hasLength=fraction(attr.substr(7),explicitLength);
+            }
+            length=hasLength?explicitLength:Rational(active.beats);cursor=0;
+        }
+    };
+    std::istringstream input(text);std::string raw;
+    while(std::getline(input,raw)) {
+        ++line;auto cleaned=trim(raw);
+        if(cleaned.rfind("//",0)==0){emit("#"+cleaned.substr(2));continue;}
+        if(cleaned.empty() || cleaned[0]!='|') {observe(raw);emit(raw);continue;}
+        size_t i=0;
+        auto skip=[&](){while(i<cleaned.size() && std::isspace(static_cast<unsigned char>(cleaned[i])))++i;};
+        auto position=[&](){return (cursor+Rational(1)).str();};
+        while(i<cleaned.size()) {
+            skip();if(i==cleaned.size() || cleaned.compare(i,2,"//")==0)break;
+            char c=cleaned[i];
+            if(c=='|') {
+                ++i;skip();std::string attrs;
+                if(i<cleaned.size() && cleaned[i]=='{') {
+                    auto end=cleaned.find('}',i+1);
+                    auto body=trim(cleaned.substr(i+1,end==std::string::npos?end:end-i-1));
+                    if(body.rfind("time=",0)==0 || body.rfind("tempo=",0)==0 || body.rfind("length=",0)==0) {
+                        if(end==std::string::npos){error("unclosed bar attributes");break;}
+                        attrs=" "+body;i=end+1;
+                    }
+                }
+                observe("bar"+attrs);emit("bar"+attrs);continue;
+            }
+            if(c=='+' || c=='@') {
+                auto start=++i;
+                while(i<cleaned.size() && !std::isspace(static_cast<unsigned char>(cleaned[i])) && std::string("|<>{}+@").find(cleaned[i])==std::string::npos)++i;
+                auto token=cleaned.substr(start,i-start);bool noteValue=!token.empty() && token.back()=='n';
+                if(noteValue)token.pop_back();Rational amount;
+                if(!fraction(token,amount) || (noteValue && c!='+')) {error("invalid cursor marker: use +beats, @beat, or +1/8n");break;}
+                if(noteValue)amount={amount.n*active.unit,amount.d};
+                auto next=c=='+'?cursor+amount:amount-Rational(1);
+                if(next<cursor || length<next || next.n>1024000 || next.d>1000) {error("cursor must move forward within the bar (precision denominator <=1000)");break;}
+                cursor=next;continue;
+            }
+            if(c=='<') {
+                ++i;std::string chord;bool closed=false;
+                while(i<cleaned.size()) {
+                    char v=cleaned[i++];
+                    if(v=='\\') {if(i==cleaned.size())break;chord+=cleaned[i++];}
+                    else if(v=='>'){closed=true;break;}else chord+=v;
+                }
+                if(!closed){error("unclosed chord marker");break;}
+                emit("chord "+position()+" "+quote(chord));continue;
+            }
+            if(c=='{') {
+                auto start=++i;bool quoted=false,escaped=false,closed=false;
+                for(;i<cleaned.size();++i) {
+                    char v=cleaned[i];if(escaped){escaped=false;continue;}
+                    if(v=='\\'){escaped=true;continue;}if(v=='"')quoted=!quoted;
+                    if(v=='}' && !quoted){closed=true;break;}
+                }
+                if(!closed){error("unclosed inline event");break;}
+                std::istringstream body(cleaned.substr(start,i-start));++i;std::string op,rest;body>>op;std::getline(body,rest);
+                if(op!="note" && op!="tab" && op!="lyric"){error("inline event must be note, tab, or lyric");break;}
+                emit(op+" "+position()+rest);continue;
+            }
+            if(c=='>' || c=='}'){error("unexpected closing delimiter; escape literal delimiters with backslash");break;}
+            std::string lyric;bool bad=false;
+            while(i<cleaned.size()) {
+                char v=cleaned[i];
+                if(v=='\\') {++i;if(i==cleaned.size()){error("dangling lyric escape");bad=true;break;}lyric+=cleaned[i++];continue;}
+                if(std::string("|<>+@{}").find(v)!=std::string::npos || cleaned.compare(i,2,"//")==0)break;
+                lyric+=v;++i;
+            }
+            if(bad)break;lyric=trim(lyric);
+            if(!lyric.empty())emit("lyric "+position()+" "+quote(lyric));
+        }
+    }
+    auto result=parseLegacy(expanded.str(),source);
+    for(auto& d:result.errors)if(d.line && d.line<=lines.size())d.line=lines[d.line-1];
+    result.errors.insert(result.errors.end(),errors.begin(),errors.end());
+    return result;
+}
 std::string serialize(const Song& s) {
     std::ostringstream o;
     o<<"beattab 1\nid "<<std::quoted(s.id)<<"\ntitle "<<std::quoted(s.title)<<"\nartist "<<std::quoted(s.artist)<<"\nkey "<<std::quoted(s.key)<<"\ntempo "<<s.bpm<<"\ntime "<<s.meter.beats<<'/'<<s.meter.unit<<'\n';
     if(s.capo) o<<"capo "<<*s.capo<<'\n';
     for(auto& sec:s.sections) {
         o<<"\nsection "<<std::quoted(sec.name)<<'\n';
+        Meter previousMeter=s.meter;int previousBpm=s.bpm;
         for(auto& b:sec.bars) {
-            o<<"bar time="<<b.meter.beats<<'/'<<b.meter.unit<<" tempo="<<b.bpm<<" length="<<b.length.str()<<'\n';
+            o<<'|';std::string attrs;
+            if(b.meter.beats!=previousMeter.beats || b.meter.unit!=previousMeter.unit)attrs+=" time="+std::to_string(b.meter.beats)+"/"+std::to_string(b.meter.unit);
+            if(b.bpm!=previousBpm)attrs+=" tempo="+std::to_string(b.bpm);
+            if(!(b.length==Rational(b.meter.beats)))attrs+=" length="+number(b.length);
+            if(!attrs.empty())o<<" {"<<attrs.substr(1)<<'}';
+            previousMeter=b.meter;previousBpm=b.bpm;Rational cursor;
             for(auto& e:b.events) {
-                o<<"  "<<(e.kind==Kind::Chord?"chord":e.kind==Kind::Lyric?"lyric":e.kind==Kind::Tab?"tab":"note")<<' '<<(e.offset+Rational(1)).str()<<' ';
-                if(e.kind==Kind::Tab) o<<e.string<<' '<<e.fret<<' '<<e.duration.str(); else o<<std::quoted(e.text);
-                o<<'\n';
+                if(!(e.offset==cursor)) {
+                    auto delta=e.offset-cursor;
+                    if(delta.d<=1000 && delta.n<=1024000)o<<" +"<<number(delta);
+                    else o<<" @"<<number(e.offset+Rational(1));
+                    cursor=e.offset;
+                }
+                if(e.kind==Kind::Chord)o<<" <"<<inlineText(e.text)<<'>';
+                else if(e.kind==Kind::Lyric) {
+                    if(trim(e.text)==e.text)o<<' '<<inlineText(e.text);
+                    else o<<" {lyric "<<quote(e.text)<<'}';
+                } else if(e.kind==Kind::Note)o<<" {note "<<quote(e.text)<<'}';
+                else o<<" {tab "<<e.string<<' '<<e.fret<<' '<<number(e.duration)<<'}';
             }
+            o<<'\n';
         }
     }
     o<<'\n';for(auto& p:s.order) o<<"play "<<std::quoted(p.section)<<' '<<p.times<<'\n';

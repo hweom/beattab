@@ -7,16 +7,9 @@ tempo 120
 time 4/4
 
 section "Half bars"
-bar
-chord 1 "C"
-chord 3 "G"
-bar
-chord 1 "C"
-chord 3 "G"
-bar
-chord 1 "C"
-chord 3 "G"
-bar
-chord 1 "C"
-chord 3 "G"
+| <C> +2 <G>
+| <C> +2 <G>
+| <C> +2 <G>
+| <C> +2 <G>
 
+play "Half bars" 1

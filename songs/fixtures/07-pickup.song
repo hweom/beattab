@@ -7,10 +7,10 @@ tempo 120
 time 4/4
 
 section "Pickup"
-bar length=1
-chord 1 "E7"
-lyric 1 "And"
+| {length=1} <E7> And
+
 section "Verse"
-bar
-chord 1 "Am"
-lyric 1 "Here we begin"
+| <Am> Here we begin
+
+play "Pickup" 1
+play "Verse" 1

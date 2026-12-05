@@ -2,3 +2,7 @@
 /state/
 .DS_Store
 *.dSYM/
+
+# Local source-format migration backups
+*.pre-cursor.bak
+*.cursor.tmp

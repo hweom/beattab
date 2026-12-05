@@ -73,21 +73,16 @@ time 4/4
 capo 2
 
 section "Verse"
-bar
-chord 1 "Am"
-lyric 1 "Count a steady rhythm"
-bar
-chord 1 "C"
-chord 3 "G"
-tab 1 5 3 1
-tab 3 6 3 1
+| <Am> +0.5 Count a steady rhythm
+| <C> {tab 5 3 1} +2 <G> {tab 6 3 1}
 
 play "Verse" 2
 ```
 
 Beat positions are **1-based**; `5/2` means beat 2½. Tempo is always **quarter
-notes per minute**, so a 6/8 bar at 120 lasts 1.5 seconds. Tab events use the same
-positions: `tab BEAT STRING FRET DURATION`; string 1 is high E. See
+notes per minute**, so a 6/8 bar at 120 lasts 1.5 seconds. Use `+0.5` to advance half a beat or `@3` to jump to beat 3. Chords and
+lyrics share that cursor. Tab events use `{tab STRING FRET DURATION}` at the
+cursor; string 1 is high E. `+1/8n` advances an eighth note in any meter. See
 [the full format specification](docs/FORMAT.md).
 
 Add optional `capo 2` to a song's header for a top-right capo pictogram and fret
@@ -128,7 +123,7 @@ but this first cheat-sheet renderer prints fret onsets, not full rhythmic notati
 [Evaluation checklist](docs/EVALUATION.md)
 
 Lyric placement defaults to **Timeline**, which aligns phrases to their beat
-positions (for example, `lyric 1.5 "Enter here"`). Press **L** to compare
+positions (for example, `| +0.5 Enter here`). Press **L** to compare
 left-aligned Below/Inside layouts; those modes do not show timing offsets.
 **F5** reloads the song while retaining the selected lyric layout and bars per row.
 
@@ -137,3 +132,7 @@ bars per page). Its desktop window never shrinks below native panel size; the op
 sidebar expands the window without shrinking the panel. Resizing keeps touch targets aligned; F5 keeps the selected bar count.
 
 The panel resolution is confirmed by the [ExplorInk X4 Pro hardware report](https://explorink.com/hardware/xteink-x4-pro/): 800 × 480 native, rotated to 480 × 800 portrait. Desktop resizing uses integer scaling and letterboxing to keep bitmap strokes even.
+
+All bundled songs use the compact notation. Legacy files still load. To convert
+additional files with backups and musical-equivalence checks, build
+`make build/convert-songs` and run `./build/convert-songs /path/to/song.song`.
