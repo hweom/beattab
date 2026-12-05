@@ -18,9 +18,10 @@ SDL is only the host platform shell. Existing projects demonstrate this approach
 including native and Emscripten simulator builds. We do not vendor or copy firmware
 code or fonts. This is an independent implementation.
 
-The initial fixed-size bitmap font makes snapshots deterministic and avoids OS
-font differences. It needs replacement/evaluation for real performance reading.
-Typography is not an argument for selecting an incompatible application language.
+Noto Sans is rasterized at build-tool time into size-specific 1-bit glyphs.
+The C++ core uses their actual advances for UTF-8-safe fitting and wrapping;
+there is no runtime font dependency. See assets/fonts/README.md for license,
+repertoire, pinned source and regeneration instructions.
 
 ## Host adapters
 

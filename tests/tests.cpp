@@ -1,5 +1,6 @@
 #include "beattab/library.hpp"
 #include "beattab/eink.hpp"
+#include "beattab/font.hpp"
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -12,6 +13,29 @@ static std::string header="beattab 1\nid \"test\"\ntitle \"Test\"\nartist \"Orig
 struct RecordingDisplay:Display {int full=0,partial=0;Canvas last;void request(const Canvas& c,Refresh m)override{last=c;if(m==Refresh::Full)++full;else ++partial;}};
 int main() {
     CHECK(Rational(2,6)==Rational(1,3));CHECK(Rational(1,3)+Rational(2,3)==Rational(1));
+    // Size-specific proportional glyphs, UTF-8 boundaries, and pixel clipping.
+    CHECK(textWidth("iii",2)<textWidth("WWW",2));
+    CHECK(fontGlyph(',',2).codepoint==',');CHECK(fontGlyph(0xe9,2).codepoint==0xe9);
+    CHECK(fontGlyph(0x416,2).codepoint==0x416);CHECK(fontGlyph(0x1f600,2).codepoint=='?');
+    std::string unicode=u8"éЖ";size_t byte=0;
+    CHECK(nextCodepoint(unicode,byte)==0xe9 && byte==2);
+    CHECK(nextCodepoint(unicode,byte)==0x416 && byte==4);
+    CHECK(textPrefix(unicode,fontGlyph(0xe9,2).advance,2)==2);
+    CHECK(textPrefix(unicode,fontGlyph(0xe9,2).advance-1,2)==0);
+    std::string invalidUtf8="\xff\xc0x";byte=0;
+    CHECK(nextCodepoint(invalidUtf8,byte)=='?' && byte==1);
+    CHECK(nextCodepoint(invalidUtf8,byte)=='?' && byte==2);
+    CHECK(nextCodepoint(invalidUtf8,byte)=='x' && byte==3);
+    Canvas clipped(100,40);clipped.text(10,5,"Wide text",2,true,25);bool hasInk=false;
+    for(int y=0;y<40;++y)for(int x=0;x<100;++x) {
+        if(x<10 || x>=35)CHECK(!clipped.pixel(x,y));else hasInk=hasInk||clipped.pixel(x,y);
+    }
+    CHECK(hasInk);
+    // The larger glyph has real single-pixel detail, not duplicated 2x2 cells.
+    const auto& glyph=fontGlyph('S',2);bool fineDetail=false;
+    for(int y=0;y+1<glyph.height;y+=2)for(int x=0;x+1<glyph.width;x+=2)
+        fineDetail=fineDetail || fontPixel(glyph,x,y)!=fontPixel(glyph,x+1,y) || fontPixel(glyph,x,y)!=fontPixel(glyph,x,y+1);
+    CHECK(fineDetail);
     Library lib;lib.scan("songs");CHECK(lib.errors.empty());CHECK(lib.entries.size()==16);CHECK(lib.search("AMBER").size()==1);CHECK(lib.search("BeatTab originals").size()==3);
     for(auto& entry:lib.entries){auto saved=serialize(entry.song);auto p=parse(saved);CHECK(p);CHECK(saved==serialize(p.song));CHECK(!expand(p.song).empty());}
     auto good=parse(header+"section \"A\"\nbar\nchord 1 \"C\"\nchord 5/2 \"G\"\nbar length=1\nchord 1 \"F\"\nplay \"A\" 2\n");CHECK(good);

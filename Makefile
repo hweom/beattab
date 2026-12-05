@@ -1,9 +1,9 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS += -Iinclude
-CORE = src/model.cpp src/format.cpp src/view.cpp
+CORE = src/model.cpp src/format.cpp src/font.cpp src/view.cpp
 HOST = src/library.cpp src/eink.cpp
-HEADERS = $(wildcard include/beattab/*.hpp)
+HEADERS = $(wildcard include/beattab/*.hpp) src/font_data.inc
 SDL_CFLAGS = $(shell sdl2-config --cflags)
 SDL_LIBS = $(shell sdl2-config --libs)
 

@@ -6,3 +6,5 @@
 # Local source-format migration backups
 *.pre-cursor.bak
 *.cursor.tmp
+# Optional font regeneration input; source URL and checksum in assets/fonts/README.md
+assets/fonts/*.ttf

@@ -1,4 +1,5 @@
 #include "beattab/view.hpp"
+#include "beattab/font.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -26,66 +27,34 @@ void Canvas::pixel(int x,int y,bool black) {
 bool Canvas::pixel(int x,int y) const {if(x<0||y<0||x>=width||y>=height)return false;auto bit=y*width+x;return bits[bit/8]&(1u<<(bit%8));}
 void Canvas::fill(Rect r,bool black) {for(int y=std::max(0,r.y);y<std::min(height,r.y+r.h);++y)for(int x=std::max(0,r.x);x<std::min(width,r.x+r.w);++x)pixel(x,y,black);}
 void Canvas::box(Rect r,bool b,int t) {fill({r.x,r.y,r.w,t},b);fill({r.x,r.y+r.h-t,r.w,t},b);fill({r.x,r.y,t,r.h},b);fill({r.x+r.w-t,r.y,t,r.h},b);}
-// Original compact 5x7 bitmap alphabet; deterministic and independent of OS fonts.
-static std::array<uint8_t,7> glyph(char c) {
-    switch(c) {
-#define L(c,a,b,d,e,f,g,h) case c:return {a,b,d,e,f,g,h};
-    L('a',0,0,14,1,15,17,15) L('b',16,16,22,25,17,17,30) L('c',0,0,14,17,16,17,14)
-    L('d',1,1,13,19,17,17,15) L('e',0,0,14,17,31,16,14) L('f',6,8,8,28,8,8,8)
-    L('g',0,0,15,17,15,1,14) L('h',16,16,22,25,17,17,17) L('i',4,0,12,4,4,4,14)
-    L('j',2,0,6,2,2,18,12) L('k',16,16,18,20,24,20,18) L('l',12,4,4,4,4,4,14)
-    L('m',0,0,26,21,21,21,21) L('n',0,0,22,25,17,17,17) L('o',0,0,14,17,17,17,14)
-    L('p',0,0,30,17,30,16,16) L('q',0,0,15,17,15,1,1) L('r',0,0,22,25,16,16,16)
-    L('s',0,0,15,16,14,1,30) L('t',8,8,28,8,8,9,6) L('u',0,0,17,17,17,19,13)
-    L('v',0,0,17,17,17,10,4) L('w',0,0,17,17,21,21,10) L('x',0,0,17,10,4,10,17)
-    L('y',0,0,17,17,15,1,14) L('z',0,0,31,2,4,8,31)
-#undef L
-    default:break;
-    }
-    switch(std::toupper(static_cast<unsigned char>(c))) {
-#define G(c,a,b,d,e,f,g,h) case c:return {a,b,d,e,f,g,h};
-    G('A',14,17,17,31,17,17,17) G('B',30,17,17,30,17,17,30) G('C',14,17,16,16,16,17,14)
-    G('D',30,17,17,17,17,17,30) G('E',31,16,16,30,16,16,31) G('F',31,16,16,30,16,16,16)
-    G('G',14,17,16,23,17,17,15) G('H',17,17,17,31,17,17,17) G('I',31,4,4,4,4,4,31)
-    G('J',7,2,2,2,18,18,12) G('K',17,18,20,24,20,18,17) G('L',16,16,16,16,16,16,31)
-    G('M',17,27,21,21,17,17,17) G('N',17,25,21,19,17,17,17) G('O',14,17,17,17,17,17,14)
-    G('P',30,17,17,30,16,16,16) G('Q',14,17,17,17,21,18,13) G('R',30,17,17,30,20,18,17)
-    G('S',15,16,16,14,1,1,30) G('T',31,4,4,4,4,4,4) G('U',17,17,17,17,17,17,14)
-    G('V',17,17,17,17,17,10,4) G('W',17,17,17,21,21,27,17) G('X',17,17,10,4,10,17,17)
-    G('Y',17,17,10,4,4,4,4) G('Z',31,1,2,4,8,16,31)
-    G('0',14,17,19,21,25,17,14) G('1',4,12,4,4,4,4,14) G('2',14,17,1,2,4,8,31)
-    G('3',30,1,1,14,1,1,30) G('4',2,6,10,18,31,2,2) G('5',31,16,16,30,1,1,30)
-    G('6',14,16,16,30,17,17,14) G('7',31,1,2,4,8,8,8) G('8',14,17,17,14,17,17,14)
-    G('9',14,17,17,15,1,1,14) G('-',0,0,0,31,0,0,0) G('/',1,2,2,4,8,8,16)
-    G('#',10,31,10,10,31,10,0) G('.',0,0,0,0,0,12,12) G(':',0,12,12,0,12,12,0)
-    G('+',0,4,4,31,4,4,0) G('>',16,8,4,2,4,8,16) G('<',1,2,4,8,4,2,1)
-    G('(',2,4,8,8,8,4,2) G(')',8,4,2,2,2,4,8) G('"',10,10,0,0,0,0,0)
-    G('!',4,4,4,4,4,0,4) G('?',14,17,1,2,4,0,4) G('=',0,31,0,31,0,0,0)
-    G(' ',0,0,0,0,0,0,0) G('\'',4,4,0,0,0,0,0)
-#undef G
-    default:return {31,17,5,5,4,0,4};
-    }
-}
+// Pre-rasterized Noto Sans glyphs at each size, drawn directly into the 1-bit panel.
 void Canvas::text(int x,int y,const std::string& s,int scale,bool black,int maxWidth) {
     if(scale<1)return;int start=x;
-    for(char c:s) {if(x+5*scale>start+maxWidth)break;auto g=glyph(c);
-        for(int row=0;row<7;++row)for(int col=0;col<5;++col)if(g[row]&(1u<<(4-col)))fill({x+col*scale,y+row*scale,scale,scale},black);
-        x+=6*scale;
+    for(size_t i=0;i<s.size();) {
+        const auto& g=fontGlyph(nextCodepoint(s,i),scale);
+        if(x+g.advance>start+maxWidth)break;
+        for(int row=0;row<g.height;++row)for(int col=0;col<g.width;++col) {
+            int px=x+g.x+col;
+            if(px>=start && px<start+maxWidth && fontPixel(g,col,row))pixel(px,y+g.y+row,black);
+        }
+        x+=g.advance;
     }
 }
 uint64_t Canvas::hash() const {uint64_t h=14695981039346656037ull;for(auto b:bits){h^=b;h*=1099511628211ull;}return h;}
 static std::string fit(std::string s,int width,int scale) {
-    size_t chars=std::max(0,width)/(6*scale);if(s.size()>chars) {s.resize(chars);if(chars>=3)s.replace(chars-3,3,"...");}return s;
+    if(textWidth(s,scale)<=width)return s;
+    const std::string dots="...";
+    if(textWidth(dots,scale)>width)return s.substr(0,textPrefix(s,width,scale));
+    return s.substr(0,textPrefix(s,width-textWidth(dots,scale),scale))+dots;
 }
 static int wrap(Canvas& c,int x,int y,std::string s,int width,int lines,bool black) {
-    int chars=width/12;if(chars<1)return 0;
-    int used=0;
+    if(width<1)return 0;int used=0;
     for(int i=0;i<lines && !s.empty();++i) {
         ++used;
         if(i==lines-1) {c.text(x,y,fit(s,width,2),2,black,width);break;}
-        size_t n=std::min(size_t(chars),s.size());
+        size_t n=textPrefix(s,width,2);if(!n)return used-1;
         if(n<s.size()) {auto space=s.rfind(' ',n);if(space!=std::string::npos && space>0)n=space;}
-        c.text(x,y,s.substr(0,n),2,black,width);s.erase(0,n);while(!s.empty()&&s.front()==' ')s.erase(0,1);y+=18;
+        c.text(x,y,s.substr(0,n),2,black,width);s.erase(0,n);while(!s.empty()&&s.front()==' ')s.erase(0,1);y+=24;
     }
     return used;
 }
@@ -141,9 +110,9 @@ Canvas render(const Song& s,const std::vector<BarRef>& refs,const Layout& l,size
                     if(y+7<=r.y+r.h)c.text(x,y,fit(e.text,available,1),1,true,available);
                     y+=12;
                 } else {
-                    int lines=std::max(0,(r.y+r.h-y+4)/18);
+                    int lines=std::max(0,(r.y+r.h-y)/24);
                     int budget=std::max(1,lines-remaining);
-                    if(lines>0)y+=18*wrap(c,x,y,e.text,available,std::min(lines,budget),true);
+                    if(lines>0)y+=24*wrap(c,x,y,e.text,available,std::min(lines,budget),true);
                 }
             }
             continue;
@@ -159,7 +128,8 @@ Canvas render(const Song& s,const std::vector<BarRef>& refs,const Layout& l,size
             auto& e=b.events[i];int x=xpos(e.offset);int available=r.x+r.w-6-x;
             if(e.kind==Kind::Chord) {
                 for(size_t j=i+1;j<b.events.size();++j)if(b.events[j].kind==Kind::Chord){available=std::min(available,xpos(b.events[j].offset)-x-3);break;}
-                int scale=std::max(1,std::min(lyrics==Lyrics::Inside?3:4,available/int(std::max(size_t(1),e.text.size())*6)));
+                int scale=lyrics==Lyrics::Inside?3:4;
+                while(scale>1 && textWidth(e.text,scale)>available)--scale;
                 c.text(x,r.y+(lyrics==Lyrics::Inside?25:29),fit(e.text,available,scale),scale,true,available);
                 c.fill({x,r.y+56,2,12},true);
             }
@@ -176,7 +146,7 @@ Canvas render(const Song& s,const std::vector<BarRef>& refs,const Layout& l,size
             int width=r.x+r.w-8-x;
             // Multiple phrases flow below each other; timeline mode preserves horizontal anchors.
             int previous=0;for(size_t j=0;j<i;++j)if(b.events[j].kind==e.kind)++previous;
-            y+=previous*18;
+            y+=previous*24;
             if(lyrics==Lyrics::Inside && !tabs) {c.fill({x,y,width,17},false);c.text(x,y,fit(e.text,width,1),1,true,width);}
             else if(tabs)c.text(x,y,fit(e.text,width,1),1,true,width);
             else wrap(c,x,y,e.text,width,previous?1:2,true);

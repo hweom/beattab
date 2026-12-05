@@ -140,3 +140,8 @@ additional files with backups and musical-equivalence checks, build
 The default single-bar layout uses a compact chord strip and thin bar boundaries,
 leaving most of each full-width row for lyrics. Beat offsets remain visible in
 Timeline mode. Press 1 to return to this layout after comparing 2/3/4 columns.
+
+Text uses Noto Sans glyphs rasterized separately at each size, with proportional
+wrapping and monochrome output. Printable Latin-1, basic Cyrillic and common
+punctuation are supported. Normal builds need no font library; see
+[font provenance and regeneration](assets/fonts/README.md).
