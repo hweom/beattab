@@ -42,7 +42,7 @@ int main(int argc,char** argv) {
     std::string notice=library.errors.empty()?"LIBRARY READY":"LIBRARY ERRORS: SEE TERMINAL";
     auto changeSong=[&](int delta){selected=(selected+matches.size()+delta)%matches.size();app=std::make_unique<Application>(library.entries[matches[selected]].song,display);app->draw(true);};
     auto reload=[&](){std::string id=app?library.entries[matches[selected]].song.id:"";
-        int perRow=app?app->perRow:2;Lyrics lyrics=app?app->lyrics:Lyrics::Timeline;
+        int perRow=app?app->perRow:1;Lyrics lyrics=app?app->lyrics:Lyrics::Timeline;
         app.reset();library.scan(root);matches=library.search(query);selected=0;
         for(auto& d:library.errors)std::cerr<<d.str()<<'\n';
         if(matches.empty()){notice="NO VALID SONGS - FIX FILES AND PRESS F5";return;}
@@ -65,7 +65,7 @@ int main(int argc,char** argv) {
                 else if(k==SDLK_LEFT)app->action(Action::PreviousSection);else if(k==SDLK_RIGHT)app->action(Action::NextSection);
                 else if(k==SDLK_EQUALS || k==SDLK_PLUS)app->action(Action::Faster);else if(k==SDLK_MINUS)app->action(Action::Slower);
                 else if(k==SDLK_p)app->action(Action::Power);
-                else if(k>=SDLK_2 && k<=SDLK_4){app->perRow=int(k-SDLK_0);app->draw(true);}
+                else if(k>=SDLK_1 && k<=SDLK_4){app->perRow=int(k-SDLK_0);app->draw(true);}
                 else if(k==SDLK_l){app->lyrics=Lyrics((int(app->lyrics)+1)%3);app->draw(true);}
                 else if(k==SDLK_f)app->draw(true);else if(k==SDLK_u)app->draw();
                 else if(k==SDLK_g)display.ghost=display.ghost<.1?.18:display.ghost<.3?.4:0;
@@ -79,7 +79,7 @@ int main(int argc,char** argv) {
                 else if(showLab && x>=500 && x<700) {
                     if(y>=126 && y<158)app->action(Action::Toggle);
                     else if(y>=174 && y<206)app->action(Action::Restart);
-                    else if(y>=222 && y<254){app->perRow=app->perRow==4?2:app->perRow+1;app->draw(true);}
+                    else if(y>=222 && y<254){app->perRow=app->perRow==4?1:app->perRow+1;app->draw(true);}
                     else if(y>=270 && y<302){app->lyrics=Lyrics((int(app->lyrics)+1)%3);app->draw(true);}
                     else if(y>=318 && y<350)app->draw(true);
                     else if(y>=366 && y<398)app->draw();
@@ -96,7 +96,7 @@ int main(int argc,char** argv) {
         shell.text(500,91,"DEVICE LAB",2,true);
         auto button=[&](int y,std::string label){shell.box({500,y,200,32},true);shell.text(512,y+10,label,1,true,160);};
         button(126,app&&app->playing?"SPACE / PAUSE":"SPACE / PLAY");button(174,"R / RESTART");
-        button(222,"2/3/4 / BARS: "+std::to_string(app?app->perRow:2));
+        button(222,"1/2/3/4 BARS: "+std::to_string(app?app->perRow:1));
         button(270,"L / LYRICS: "+std::string(!app||app->lyrics==Lyrics::Below?"BELOW":app->lyrics==Lyrics::Inside?"INSIDE":"TIMELINE"));
         button(318,"F / FULL REFRESH");button(366,"U / PARTIAL REFRESH");
         button(414,"G / GHOST: "+std::to_string(int(display.ghost*100))+"%");button(462,"[ ] / LIGHT: "+std::to_string(display.light));

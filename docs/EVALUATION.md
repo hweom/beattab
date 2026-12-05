@@ -22,8 +22,11 @@ tempo scaling, touch actions, sleep, pagination, bar highlight pixels, display
 refresh policy, latency, ghost clearing and latest-frame/full-refresh coalescing.
 The deterministic mutation smoke runs under address/undefined-behavior sanitizers.
 
-`make golden` compares 36 framebuffer hashes for 2/3/4 bars × three lyric modes ×
+`make golden` compares 36 landscape framebuffer hashes for 2/3/4 bars × three lyric modes ×
 four representative songs. Review generated images before intentionally replacing
 `tests/golden.txt` with `build/snapshots.txt`. No GUI is required for these tests.
 Native GUI smoke: process startup was checked on macOS; frame layouts were inspected
 from generated render images. Physical-device validation remains outstanding.
+
+Four additional portrait snapshots cover the default one-bar layout, including
+lyrics, fractional chord changes, tablature, and mixed chords/tab.

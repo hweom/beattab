@@ -39,7 +39,7 @@ public:
     double elapsed=0,rate=1;
     bool playing=false,sleeping=false;
     int width=480,height=800;
-    int perRow=2;
+    int perRow=1;
     Lyrics lyrics=Lyrics::Timeline;
     explicit Application(const Song& song,Display& display,int width=480,int height=800);
     const Bar& bar() const;

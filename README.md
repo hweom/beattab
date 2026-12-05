@@ -28,7 +28,7 @@ Run commands from the repository root.
 ./build/beattab --library /path/to/songs
 make validate                          # scan and report file:line diagnostics
 make sanitize                          # address + undefined-behavior checks
-make snapshots                         # 36 deterministic PGM renderings in build/
+make snapshots                         # 40 deterministic PGM renderings in build/
 ./build/beattab --snapshot build/song.pbm
 ```
 
@@ -48,7 +48,7 @@ Its surrounding shell is schematic, not a dimensionally certified enclosure.
 | R, or tap RESTART | Restart |
 | Left / Right | Previous / next section occurrence (desktop shortcut) |
 | + / - | Tempo multiplier, 25–200% |
-| 2 / 3 / 4 | Compare bars per row |
+| 1 / 2 / 3 / 4 | Compare bars per row |
 | L | Lyrics below, inside, or aligned to timeline |
 | F / U | Full / partial refresh |
 | G | Ghosting: off, 18%, 40% |
@@ -127,7 +127,7 @@ positions (for example, `| +0.5 Enter here`). Press **L** to compare
 left-aligned Below/Inside layouts; those modes do not show timing offsets.
 **F5** reloads the song while retaining the selected lyric layout and bars per row.
 
-The simulator opens in portrait with **two bars per row** (four rows / eight
+The simulator opens in portrait with **one bar per row** (five rows / five
 bars per page). Its desktop window never shrinks below native panel size; the optional lab
 sidebar expands the window without shrinking the panel. Resizing keeps touch targets aligned; F5 keeps the selected bar count.
 
@@ -136,3 +136,7 @@ The panel resolution is confirmed by the [ExplorInk X4 Pro hardware report](http
 All bundled songs use the compact notation. Legacy files still load. To convert
 additional files with backups and musical-equivalence checks, build
 `make build/convert-songs` and run `./build/convert-songs /path/to/song.song`.
+
+The default single-bar layout uses a compact chord strip and thin bar boundaries,
+leaving most of each full-width row for lyrics. Beat offsets remain visible in
+Timeline mode. Press 1 to return to this layout after comparing 2/3/4 columns.

@@ -6,7 +6,8 @@
 namespace bt {
 Layout layout(size_t bars,size_t current,int width,int height,int perRow,Metrics m) {
     Layout l; l.width=width;l.height=height;
-    if(width<200 || height<m.headerHeight+m.footerHeight+m.rowHeight || perRow<2 || perRow>4 || !bars) return l;
+    if(perRow==1 && m.rowHeight==156)m.rowHeight=132;
+    if(width<200 || height<m.headerHeight+m.footerHeight+m.rowHeight || perRow<1 || perRow>4 || !bars) return l;
     size_t rows=(height-m.headerHeight-m.footerHeight)/m.rowHeight;
     size_t capacity=rows*perRow;l.pages=(bars+capacity-1)/capacity;l.page=std::min(current,bars-1)/capacity;
     int cellWidth=(width-2*m.margin)/perRow;
@@ -76,14 +77,17 @@ uint64_t Canvas::hash() const {uint64_t h=14695981039346656037ull;for(auto b:bit
 static std::string fit(std::string s,int width,int scale) {
     size_t chars=std::max(0,width)/(6*scale);if(s.size()>chars) {s.resize(chars);if(chars>=3)s.replace(chars-3,3,"...");}return s;
 }
-static void wrap(Canvas& c,int x,int y,std::string s,int width,int lines,bool black) {
-    int chars=width/12;if(chars<1)return;
+static int wrap(Canvas& c,int x,int y,std::string s,int width,int lines,bool black) {
+    int chars=width/12;if(chars<1)return 0;
+    int used=0;
     for(int i=0;i<lines && !s.empty();++i) {
+        ++used;
         if(i==lines-1) {c.text(x,y,fit(s,width,2),2,black,width);break;}
         size_t n=std::min(size_t(chars),s.size());
         if(n<s.size()) {auto space=s.rfind(' ',n);if(space!=std::string::npos && space>0)n=space;}
         c.text(x,y,s.substr(0,n),2,black,width);s.erase(0,n);while(!s.empty()&&s.front()==' ')s.erase(0,1);y+=18;
     }
+    return used;
 }
 Canvas render(const Song& s,const std::vector<BarRef>& refs,const Layout& l,size_t current,bool playing,Lyrics lyrics,double rate) {
     Canvas c(l.width,l.height);if(refs.empty()||current>=refs.size())return c;
@@ -104,6 +108,46 @@ Canvas render(const Song& s,const std::vector<BarRef>& refs,const Layout& l,size
     c.text(l.width-166,49,playing?"PLAYING":"PAUSED",2,true);c.fill({20,73,l.width-40,2},true);
     for(auto& cell:l.cells) {
         auto r=cell.bounds;auto ref=refs[cell.index];auto& b=s.sections[ref.section].bars[ref.bar];bool active=cell.index==current;
+        if(r.w==l.width-40) {
+            // One-bar rows prioritize lyrics: a 30px chord strip, then text.
+            int left=r.x+9,usable=r.w-18;
+            auto xpos=[&](Rational at){return left+int(usable*at.value()/b.length.value());};
+            c.fill({r.x,r.y,active?3:1,32},true);
+            c.text(r.x+r.w-150,r.y+2,fit(std::to_string(ref.bar+1)+" "+s.sections[ref.section].name,150,1),1,true,150);
+            c.fill({left,r.y+29,usable,1},true);
+            for(int j=0;Rational(j)<b.length;++j)c.fill({xpos(j),r.y+27,1,5},true);
+            c.fill({r.x+r.w-1,r.y+25,1,7},true);
+            for(size_t i=0;i<b.events.size();++i) {
+                auto& e=b.events[i];if(e.kind!=Kind::Chord)continue;
+                int x=xpos(e.offset),available=r.x+r.w-8-x;
+                for(size_t j=i+1;j<b.events.size();++j)if(b.events[j].kind==Kind::Chord){available=std::min(available,xpos(b.events[j].offset)-x-3);break;}
+                c.text(x,r.y+11,fit(e.text,available,2),2,true,available);
+            }
+            bool tabs=std::any_of(b.events.begin(),b.events.end(),[](auto& e){return e.kind==Kind::Tab;});
+            if(tabs) {
+                for(int string=1;string<=6;++string)c.fill({left,r.y+34+string*6,usable,1},true);
+                for(auto& e:b.events)if(e.kind==Kind::Tab) {
+                    int x=xpos(e.offset),y=r.y+30+e.string*6;
+                    c.fill({x-1,y-1,13,9},false);c.text(x,y,std::to_string(e.fret),1,true,12);
+                }
+            }
+            int y=r.y+(tabs?80:40);
+            int remaining=std::count_if(b.events.begin(),b.events.end(),[](auto& e){return e.kind==Kind::Lyric || e.kind==Kind::Note;});
+            for(auto& e:b.events) {
+                if(e.kind!=Kind::Lyric && e.kind!=Kind::Note)continue;
+                --remaining;int x=lyrics==Lyrics::Timeline?xpos(e.offset):left;
+                int available=r.x+r.w-8-x;
+                if(e.kind==Kind::Note) {
+                    if(y+7<=r.y+r.h)c.text(x,y,fit(e.text,available,1),1,true,available);
+                    y+=12;
+                } else {
+                    int lines=std::max(0,(r.y+r.h-y+4)/18);
+                    int budget=std::max(1,lines-remaining);
+                    if(lines>0)y+=18*wrap(c,x,y,e.text,available,std::min(lines,budget),true);
+                }
+            }
+            continue;
+        }
         c.box({r.x,r.y,r.w,78},true,active?3:1);
         if(active)c.fill({r.x+1,r.y+1,r.w-2,21},true);
         c.text(r.x+7,r.y+7,std::to_string(ref.bar+1)+" "+fit(s.sections[ref.section].name,r.w-70,1),1,!active,r.w-14);

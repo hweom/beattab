@@ -9,7 +9,7 @@
 - Layout: viewport and metrics to page/cell rectangles. No SDL or device driver.
 - Renderer: layout/model to a packed 1-bit Canvas (48,000 bytes at 480×800).
 - Application: portable timeline state, actions, touch hit testing, playback clock,
-  and explicit Display requests. The 480×800 portrait application viewport with two bars per row is the default
+  and explicit Display requests. The 480×800 portrait application viewport with one bar per row is the default
   product profile; the layout and raster implementations accept other dimensions.
 
 The core uses C++17 and the standard library, no exceptions or RTTI APIs, and
