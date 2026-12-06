@@ -1,5 +1,5 @@
-#include "beattab/view.hpp"
-#include "beattab/font.hpp"
+#include "fretmenot/view.hpp"
+#include "fretmenot/font.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -238,7 +238,7 @@ void Application::tick(double dt) {
 void Application::draw(bool full) {
     auto l=songLayout(*song_,timeline,current,width,height,perRow,lyrics);
     auto frame=render(*song_,timeline,l,current,playing,lyrics,rate);
-    if(sleeping){frame=Canvas(width,height);frame.text((width-288)/2,height/2,"BEATTAB SLEEP",4,true);}
+    if(sleeping){frame=Canvas(width,height);const std::string label="FretMeNot sleep";frame.text((width-textWidth(label,4))/2,height/2,label,4,true);}
     display_.request(frame,full || l.page!=shownPage_?Refresh::Full:Refresh::Partial);shownPage_=l.page;
 }
 void Application::touch(int x,int y) {

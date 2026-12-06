@@ -1,4 +1,4 @@
-#include "beattab/font.hpp"
+#include "fretmenot/font.hpp"
 #include <algorithm>
 #include <iterator>
 namespace bt {

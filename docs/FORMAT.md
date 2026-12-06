@@ -1,4 +1,4 @@
-# BeatTab song format, experimental version 1
+# FretMeNot song format, experimental version 1
 
 Files are UTF-8 `.song` text. Metadata and section declarations are line-oriented;
 bar lines use the compact time-cursor notation below. Blank lines and full-line
@@ -9,11 +9,12 @@ Metadata strings use double quotes and backslash escaping. Lyrics on bar lines
 are unquoted: apostrophes and quotation marks are ordinary lyric punctuation.
 The previous `bar` / `chord` / `lyric` / `note` / `tab` commands remain readable,
 including in files that also contain compact bars. Serialization now writes
-compact bars; the experimental `beattab 1` header is unchanged.
+compact bars with the `fretmenot 1` header. The original `beattab 1` header
+is still accepted, so existing libraries do not need conversion.
 
 ## Header
 
-First non-comment line: `beattab 1`. Exactly one of each metadata field must
+First non-comment line: `fretmenot 1`. Exactly one of each metadata field must
 precede all sections:
 
 ```

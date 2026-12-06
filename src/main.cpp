@@ -1,5 +1,5 @@
-#include "beattab/library.hpp"
-#include "beattab/eink.hpp"
+#include "fretmenot/library.hpp"
+#include "fretmenot/eink.hpp"
 #include <SDL.h>
 #include <algorithm>
 #include <fstream>
@@ -16,7 +16,7 @@ int main(int argc,char** argv) {
     for(int i=1;i<argc;++i){std::string a=argv[i];
         if(a=="--validate")validate=true;
         else if((a=="--library"||a=="--search"||a=="--snapshot")&&i+1<argc){auto value=argv[++i];if(a=="--library")root=value;else if(a=="--search")query=value;else snapshot=value;}
-        else {std::cout<<"Usage: beattab [--library songs] [--search text] [--validate] [--snapshot output.pbm]\n";return a=="--help"?0:2;}}
+        else {std::cout<<"Usage: fretmenot [--library songs] [--search text] [--validate] [--snapshot output.pbm]\n";return a=="--help"?0:2;}}
     Library library;library.scan(root);
     for(auto& d:library.errors)std::cerr<<d.str()<<'\n';
     auto matches=library.search(query);
@@ -28,7 +28,7 @@ int main(int argc,char** argv) {
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER)!=0){std::cerr<<SDL_GetError()<<'\n';return 1;}
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"nearest");
     bool showLab=false;const int panelWidth=480,panelHeight=800,labWidth=240;
-    SDL_Window* window=SDL_CreateWindow("BeatTab | X4 Pro performance lab",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,panelWidth,panelHeight,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    SDL_Window* window=SDL_CreateWindow("FretMeNot | X4 Pro performance lab",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,panelWidth,panelHeight,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
     SDL_Renderer* renderer=window?SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE):nullptr;
     SDL_Texture* texture=renderer?SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,panelWidth+labWidth,panelHeight):nullptr;
     if(!texture){std::cerr<<SDL_GetError()<<'\n';SDL_Quit();return 1;}
@@ -38,7 +38,7 @@ int main(int argc,char** argv) {
     int outputWidth=0,outputHeight=0;SDL_GetRendererOutputSize(renderer,&outputWidth,&outputHeight);
     std::cout<<"Panel: "<<panelWidth<<"x"<<panelHeight<<"; renderer output: "<<outputWidth<<"x"<<outputHeight<<"; integer scaling enabled\n";
     std::vector<uint32_t> pixels((panelWidth+labWidth)*panelHeight);bool running=true;uint64_t last=SDL_GetPerformanceCounter();
-    SDL_SetWindowTitle(window,"BeatTab - Tab: lab controls | F5: reload");
+    SDL_SetWindowTitle(window,"FretMeNot - Tab: lab controls | F5: reload");
     std::string notice=library.errors.empty()?"LIBRARY READY":"LIBRARY ERRORS: SEE TERMINAL";
     auto changeSong=[&](int delta){selected=(selected+matches.size()+delta)%matches.size();app=std::make_unique<Application>(library.entries[matches[selected]].song,display);app->draw(true);};
     auto reload=[&](){std::string id=app?library.entries[matches[selected]].song.id:"";

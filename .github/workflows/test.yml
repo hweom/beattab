@@ -10,4 +10,4 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
       - run: make -j2 all
       - run: make test golden validate sanitize
-      - run: SDL_VIDEODRIVER=dummy ./build/beattab --snapshot build/ci.pbm
+      - run: SDL_VIDEODRIVER=dummy ./build/fretmenot --snapshot build/ci.pbm

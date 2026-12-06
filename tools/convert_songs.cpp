@@ -1,4 +1,4 @@
-#include "beattab/model.hpp"
+#include "fretmenot/model.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iomanip>

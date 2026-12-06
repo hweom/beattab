@@ -1,4 +1,4 @@
-#include "beattab/eink.hpp"
+#include "fretmenot/eink.hpp"
 #include <algorithm>
 namespace bt {
 void EInk::begin(const Canvas& c,Refresh m){target_=c;mode_=m;remaining_=m==Refresh::Full?fullSeconds:partialSeconds;}

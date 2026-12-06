@@ -1,4 +1,6 @@
-# BeatTab
+# FretMeNot
+
+Formerly BeatTab. Existing songs with a `beattab 1` header still load.
 
 A guitar-mounted performance reader built around **section → bar → beat**.
 Lyrics annotate musical time; whitespace never encodes timing.
@@ -12,7 +14,7 @@ macOS (Xcode command-line tools and Homebrew):
 
 ```sh
 brew install sdl2
-cd ~/code/beattab
+cd ~/code/fretmenot
 make
 make test golden
 make run
@@ -23,13 +25,13 @@ same `make` commands. The test suite needs only a C++17 compiler and Make.
 Run commands from the repository root.
 
 ```sh
-./build/beattab --search 'Amber'        # original folk-style example
-./build/beattab --search 'tab'          # filter title/artist, then N/B to browse
-./build/beattab --library /path/to/songs
+./build/fretmenot --search 'Amber'        # original folk-style example
+./build/fretmenot --search 'tab'          # filter title/artist, then N/B to browse
+./build/fretmenot --library /path/to/songs
 make validate                          # scan and report file:line diagnostics
 make sanitize                          # address + undefined-behavior checks
 make snapshots                         # 40 deterministic PGM renderings in build/
-./build/beattab --snapshot build/song.pbm
+./build/fretmenot --snapshot build/song.pbm
 ```
 
 The simulator opens at the panel's native 480 × 800 size, with Retina support.
@@ -63,7 +65,7 @@ keys are explicitly desktop development conveniences, not invented hardware.
 ## Song example
 
 ```text
-beattab 1
+fretmenot 1
 id "my-song"
 title "My song"
 artist "Me"
@@ -149,3 +151,10 @@ Single-bar rows have an eight-pixel gap. Chord-only bars stay short; lyrics use
 the same 20px font and 24px line spacing, with row height based on actual wrapping
 and beat offsets. Notes and tablature reserve their own space. Pages fit as many
 complete rows as possible; navigation and tap targets use those same boundaries.
+
+Your existing personal library stays at `~/Documents/beattab/`. To open it:
+
+```sh
+cd ~/code/fretmenot
+./build/fretmenot --library ~/Documents/beattab
+```

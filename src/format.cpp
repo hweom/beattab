@@ -1,4 +1,4 @@
-#include "beattab/model.hpp"
+#include "fretmenot/model.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cctype>
@@ -51,7 +51,7 @@ static ParseResult parseLegacy(const std::string& text, const std::string& sourc
     while (std::getline(file,raw)) {
         ++line; std::istringstream in(raw); std::string op; in >> op;
         if (op.empty() || op[0]=='#') continue;
-        if (!version) { std::string v; in>>v; if(op!="beattab" || v!="1" || !end(in)) {error("expected beattab 1 header"); return r;} version=true; continue; }
+        if (!version) { std::string v; in>>v; if((op!="fretmenot" && op!="beattab") || v!="1" || !end(in)) {error("expected fretmenot 1 header"); return r;} version=true; continue; }
         if (op=="id" || op=="title" || op=="artist" || op=="key" || op=="tempo" || op=="time" || op=="capo") {
             if (!s.sections.empty() || !metadata.insert(op).second) {error("metadata must be unique and precede sections"); continue;}
             std::string v;
@@ -110,7 +110,7 @@ static ParseResult parseLegacy(const std::string& text, const std::string& sourc
         } else error("unknown command: " + op);
         if(!end(in)) error("unexpected trailing text");
     }
-    if(!version) error("missing beattab 1 header");
+    if(!version) error("missing fretmenot 1 header");
     for(auto key:{"id","title","artist","key","tempo","time"}) if(!metadata.count(key)) error(std::string("missing metadata: ")+key);
     if(s.sections.empty()) error("song has no sections");
     for(auto& sec:s.sections) {
@@ -251,7 +251,7 @@ ParseResult parse(const std::string& text,const std::string& source) {
 }
 std::string serialize(const Song& s) {
     std::ostringstream o;
-    o<<"beattab 1\nid "<<std::quoted(s.id)<<"\ntitle "<<std::quoted(s.title)<<"\nartist "<<std::quoted(s.artist)<<"\nkey "<<std::quoted(s.key)<<"\ntempo "<<s.bpm<<"\ntime "<<s.meter.beats<<'/'<<s.meter.unit<<'\n';
+    o<<"fretmenot 1\nid "<<std::quoted(s.id)<<"\ntitle "<<std::quoted(s.title)<<"\nartist "<<std::quoted(s.artist)<<"\nkey "<<std::quoted(s.key)<<"\ntempo "<<s.bpm<<"\ntime "<<s.meter.beats<<'/'<<s.meter.unit<<'\n';
     if(s.capo) o<<"capo "<<*s.capo<<'\n';
     for(auto& sec:s.sections) {
         o<<"\nsection "<<std::quoted(sec.name)<<'\n';

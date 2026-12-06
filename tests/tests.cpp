@@ -1,6 +1,6 @@
-#include "beattab/library.hpp"
-#include "beattab/eink.hpp"
-#include "beattab/font.hpp"
+#include "fretmenot/library.hpp"
+#include "fretmenot/eink.hpp"
+#include "fretmenot/font.hpp"
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -9,7 +9,7 @@
 using namespace bt;
 int checks=0;
 #define CHECK(x) do {++checks;if(!(x)){std::cerr<<__FILE__<<':'<<__LINE__<<": " #x "\n";std::exit(1);}}while(false)
-static std::string header="beattab 1\nid \"test\"\ntitle \"Test\"\nartist \"Original\"\nkey \"C\"\ntempo 120\ntime 4/4\n";
+static std::string header="fretmenot 1\nid \"test\"\ntitle \"Test\"\nartist \"Original\"\nkey \"C\"\ntempo 120\ntime 4/4\n";
 struct RecordingDisplay:Display {int full=0,partial=0;Canvas last;void request(const Canvas& c,Refresh m)override{last=c;if(m==Refresh::Full)++full;else ++partial;}};
 int main() {
     CHECK(Rational(2,6)==Rational(1,3));CHECK(Rational(1,3)+Rational(2,3)==Rational(1));
@@ -36,10 +36,15 @@ int main() {
     for(int y=0;y+1<glyph.height;y+=2)for(int x=0;x+1<glyph.width;x+=2)
         fineDetail=fineDetail || fontPixel(glyph,x,y)!=fontPixel(glyph,x+1,y) || fontPixel(glyph,x,y)!=fontPixel(glyph,x,y+1);
     CHECK(fineDetail);
-    Library lib;lib.scan("songs");CHECK(lib.errors.empty());CHECK(lib.entries.size()==16);CHECK(lib.search("AMBER").size()==1);CHECK(lib.search("BeatTab originals").size()==3);
+    Library lib;lib.scan("songs");CHECK(lib.errors.empty());CHECK(lib.entries.size()==16);CHECK(lib.search("AMBER").size()==1);CHECK(lib.search("FretMeNot originals").size()==3);
     for(auto& entry:lib.entries){auto saved=serialize(entry.song);auto p=parse(saved);CHECK(p);CHECK(saved==serialize(p.song));CHECK(!expand(p.song).empty());}
     auto good=parse(header+"section \"A\"\nbar\nchord 1 \"C\"\nchord 5/2 \"G\"\nbar length=1\nchord 1 \"F\"\nplay \"A\" 2\n");CHECK(good);
     CHECK(good.song.sections[0].bars[0].events[1].offset==Rational(3,2));CHECK(expand(good.song).size()==4);
+    auto legacyHeader=header;legacyHeader.replace(0,9,"beattab");
+    auto legacy=parse(legacyHeader+"section \"A\"\n| <C> +0.5 Remember me\n");CHECK(legacy);
+    auto renamed=parse(header+"section \"A\"\n| <C> +0.5 Remember me\n");CHECK(renamed);
+    CHECK(serialize(legacy.song)==serialize(renamed.song));
+    CHECK(serialize(legacy.song).find("fretmenot 1\n")==0);
     auto invalid=[&](std::string body){auto r=parse(header+body,"bad.song");CHECK(!r);CHECK(r.errors[0].source=="bad.song");CHECK(r.errors[0].line>0);};
     invalid("section \"A\"\nbar\nchord 5 \"C\"\n");invalid("section \"A\"\nbar\nchord 1/0 \"C\"\n");
     invalid("section \"A\"\nbar\nchord 1 \"C\" extra\n");invalid("section \"A\"\nbar\nchord 1 \"C\n");

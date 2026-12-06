@@ -1,5 +1,5 @@
-#include "beattab/library.hpp"
-#include "beattab/view.hpp"
+#include "fretmenot/library.hpp"
+#include "fretmenot/view.hpp"
 #include <fstream>
 #include <iostream>
 using namespace bt;

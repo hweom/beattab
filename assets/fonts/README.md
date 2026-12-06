@@ -1,6 +1,6 @@
 # Noto Sans
 
-BeatTab uses Noto Sans Regular under the SIL Open Font License 1.1. See OFL.txt.
+FretMeNot uses Noto Sans Regular under the SIL Open Font License 1.1. See OFL.txt.
 The source is the Noto project's hinted font, pinned to revision
 `ffebf8c1ee449e544955a7e813c54f9b73848eac`:
 

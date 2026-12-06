@@ -1,4 +1,4 @@
-#include "beattab/model.hpp"
+#include "fretmenot/model.hpp"
 #include <numeric>
 #include <sstream>
 namespace bt {

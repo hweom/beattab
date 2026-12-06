@@ -1,4 +1,4 @@
-#include "beattab/library.hpp"
+#include "fretmenot/library.hpp"
 #include <algorithm>
 #include <cctype>
 #include <fstream>
